@@ -2,19 +2,49 @@ name: Update Tulkun
 
 on:
   schedule:
-    - cron: "0 0 * * *" # Daily at 00:00 UTC
-  workflow_dispatch:    # Allow manual runs from the Actions tab
+    - cron: "0 0 * * *" # Daily at 00:00 UTC, back to the side view
+  workflow_dispatch:
   push:
     branches: [main]
+  issues:
+    types: [opened] # Visitors pick an angle from the README
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   tulkun:
+    # Only these exact issue titles do anything; every other issue is ignored.
+    if: >-
+      github.event_name != 'issues' ||
+      contains(fromJSON('["whale: side", "whale: dive", "whale: top"]'), github.event.issue.title)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
+      - name: Choose the camera angle
+        id: pick
+        env:
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          case "${TITLE,,}" in
+            "whale: dive") view=dive ;;
+            "whale: top")  view=top ;;
+            *)             view=side ;;
+          esac
+          echo "view=$view" >> "$GITHUB_OUTPUT"
+
       - uses: PramudithaN/git-tulkun@07458fd6c4981a6a39219086e58b0ef06f42d010 # v1.2.0
         with:
-          view: side     # side | dive | top
+          view: ${{ steps.pick.outputs.view }}
           window: annual # annual (Jan 1 reset) | rolling (trailing 365 days)
+
+      - name: Reply and close the issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          VIEW: ${{ steps.pick.outputs.view }}
+        run: |
+          gh issue close "$ISSUE" --comment "Done! The whale now swims in the **$VIEW** view. It can take about five minutes to show on [the profile](https://github.com/$GITHUB_REPOSITORY_OWNER) because GitHub caches images."
