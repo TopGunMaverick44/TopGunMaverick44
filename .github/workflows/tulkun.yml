@@ -1,0 +1,20 @@
+name: Update Tulkun
+
+on:
+  schedule:
+    - cron: "0 0 * * *" # Daily at 00:00 UTC
+  workflow_dispatch:    # Allow manual runs from the Actions tab
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  tulkun:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: PramudithaN/git-tulkun@07458fd6c4981a6a39219086e58b0ef06f42d010 # v1.2.0
+        with:
+          view: side     # side | dive | top
+          window: annual # annual (Jan 1 reset) | rolling (trailing 365 days)
